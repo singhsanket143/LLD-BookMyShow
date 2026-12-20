@@ -3,10 +3,13 @@ package com.example.bms.services;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 @Service
 public class RedisService implements CacheService {
+
+    private static final long DEFAULT_TTL_MINUTES = 2;
 
     private final StringRedisTemplate stringRedisTemplate;
 
@@ -16,7 +19,19 @@ public class RedisService implements CacheService {
 
     @Override
     public void set(String key, Object value) {
-        stringRedisTemplate.opsForValue().set(key, value.toString(), 2, TimeUnit.MINUTES);
+        set(key, value, DEFAULT_TTL_MINUTES, TimeUnit.MINUTES);
+    }
+
+    @Override
+    public void set(String key, Object value, long ttl, TimeUnit unit) {
+        stringRedisTemplate.opsForValue().set(key, value.toString(), ttl, unit);
+    }
+
+    @Override
+    public boolean setIfAbsent(String key, Object value, long ttl, TimeUnit unit) {
+        return Boolean.TRUE.equals(
+                stringRedisTemplate.opsForValue().setIfAbsent(key, value.toString(), ttl, unit)
+        );
     }
 
     @Override
@@ -31,13 +46,26 @@ public class RedisService implements CacheService {
 
     @Override
     public void getAllKeysAndValues() {
-        stringRedisTemplate.keys("*").forEach(key -> {
-            System.out.println("Key: " + key + " Value: " + stringRedisTemplate.opsForValue().get(key));
-        });
+        Set<String> keys = stringRedisTemplate.keys("*");
+        if (keys == null) {
+            return;
+        }
+        keys.forEach(key ->
+                System.out.println("Key: " + key + " Value: " + stringRedisTemplate.opsForValue().get(key))
+        );
     }
 
     @Override
     public void deleteAll() {
-        stringRedisTemplate.delete(stringRedisTemplate.keys("*"));
+        Set<String> keys = stringRedisTemplate.keys("*");
+        if (keys != null && !keys.isEmpty()) {
+            stringRedisTemplate.delete(keys);
+        }
+    }
+
+    @Override
+    public long size() {
+        Set<String> keys = stringRedisTemplate.keys("*");
+        return keys == null ? 0L : keys.size();
     }
 }
